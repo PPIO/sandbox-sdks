@@ -19,6 +19,7 @@ type PPIO struct {
 	Template        *core.TemplateNamespace
 	Volume          *core.VolumeNamespace
 	Secret          *core.SecretNamespace
+	Job             *core.JobClient
 	CodeInterpreter *CodeInterpreterNamespace
 	Desktop         *DesktopNamespace
 }
@@ -54,6 +55,7 @@ func New(opts *core.SandboxOpts) (*PPIO, error) {
 		Template:        coreClient.Template,
 		Volume:          coreClient.Volume,
 		Secret:          coreClient.Secret,
+		Job:             coreClient.Job,
 		CodeInterpreter: &CodeInterpreterNamespace{opts: base},
 		Desktop:         &DesktopNamespace{opts: base},
 	}, nil
