@@ -9,8 +9,10 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+	"unicode/utf8"
 
 	"golang.org/x/net/idna"
+	"golang.org/x/text/unicode/norm"
 )
 
 var (
@@ -249,6 +251,22 @@ func normalizeSecretHosts(hosts []string) ([]string, error) {
 		lookupHost := strings.TrimPrefix(host, "*.")
 		if lookupHost == "" || strings.Contains(lookupHost, "*") {
 			return nil, &InvalidArgumentError{Argument: "host", Reason: host + " must be a hostname or wildcard hostname"}
+		}
+		if !utf8.ValidString(lookupHost) {
+			return nil, &InvalidArgumentError{Argument: "host", Reason: host + " must be a hostname or wildcard hostname"}
+		}
+		// Older Go toolchains can still accept ACE labels that decode to ASCII.
+		// Check them before IDNA maps Unicode characters and loses the prefix.
+		for _, label := range strings.FieldsFunc(norm.NFKC.String(lookupHost), func(r rune) bool {
+			return r == '.' || r == '\u3002' || r == '\uff0e' || r == '\uff61'
+		}) {
+			if !strings.HasPrefix(strings.ToLower(label), "xn--") {
+				continue
+			}
+			decoded, err := idna.Punycode.ToUnicode(strings.ToLower(label))
+			if err != nil || strings.IndexFunc(decoded, func(r rune) bool { return r > unicode.MaxASCII }) < 0 {
+				return nil, &InvalidArgumentError{Argument: "host", Reason: host + " must be a hostname or wildcard hostname"}
+			}
 		}
 		// Let IDNA perform Unicode case mapping; simple lowercasing can change
 		// the target hostname. Keep the existing validation for ASCII names.
