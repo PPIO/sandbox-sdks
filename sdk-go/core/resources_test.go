@@ -68,6 +68,7 @@ func TestNormalizeSecretHostsIDNA(t *testing.T) {
 		{"deduplication", []string{"BÜCHER.Example", "xn--bcher-kva.example", "bücher.example", "*.BÜCHER.Example", "*.xn--bcher-kva.example"}, []string{"xn--bcher-kva.example", "*.xn--bcher-kva.example"}},
 		{"python mapping", []string{"faß.de", "fass.de"}, []string{"fass.de"}},
 		{"dotted I", []string{"İstanbul.Example", "i̇stanbul.example", "*.İstanbul.Example", "*.i̇stanbul.example", "istanbul.example"}, []string{"xn--istanbul-o0e.example", "*.xn--istanbul-o0e.example", "istanbul.example"}},
+		{"valid ace labels", []string{"XN--BCHER-KVA.Example", "xn--fa-hia.de"}, []string{"xn--bcher-kva.example", "xn--fa-hia.de"}},
 		{"ascii compatibility", []string{"AB--CD.Example", "*.ab--cd.example"}, []string{"ab--cd.example", "*.ab--cd.example"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -118,7 +119,7 @@ func TestSecretWritesNormalizeIDNAHosts(t *testing.T) {
 }
 
 func TestSecretWritesRejectInvalidIDNAHostsLocally(t *testing.T) {
-	for _, host := range []string{"https://bücher.example", "bücher.example:443", "*.bücher.example/path", "*.*.bücher.example", "bücher.*.example", "bücher..example", "-bücher.example", "bücher-.example", "bad host.bücher.example", strings.Repeat("é", 64) + ".example"} {
+	for _, host := range []string{"https://bücher.example", "bücher.example:443", "*.bücher.example/path", "*.*.bücher.example", "bücher.*.example", "bücher..example", "-bücher.example", "bücher-.example", "bad host.bücher.example", "xn--example-.bücher.example", "xn--example-。bücher.example", "ｘｎ－－ｅｘａｍｐｌｅ－.bücher.example", "xn--example-.com", "\xff.example", strings.Repeat("é", 64) + ".example"} {
 		t.Run(host, func(t *testing.T) {
 			client := reportClient(false, func(r *http.Request) (*http.Response, error) {
 				t.Error("invalid host reached HTTP transport")
