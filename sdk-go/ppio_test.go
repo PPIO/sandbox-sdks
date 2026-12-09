@@ -1,6 +1,10 @@
 package ppio
 
 import (
+	"context"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/PPIO/sandbox-sdks/sdk-go/core"
@@ -14,8 +18,28 @@ func TestNewExposesAllNamespaces(t *testing.T) {
 
 	if client.Client == nil || client.Sandbox == nil || client.Template == nil ||
 		client.Volume == nil || client.Secret == nil || client.CodeInterpreter == nil ||
-		client.Desktop == nil {
+		client.Desktop == nil || client.Job == nil {
 		t.Fatal("New() did not initialize every namespace")
+	}
+}
+
+func TestJobInheritsFacadeConnection(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/migrations" || r.URL.Query().Get("job_id") != "job" ||
+			r.Header.Get("Authorization") != "Bearer access-token" || r.Header.Get("X-Custom") != "custom" {
+			t.Errorf("unexpected job request: %s %v", r.URL, r.Header)
+		}
+		fmt.Fprint(w, `{"items":[{"jobId":"job","status":"completed"}]}`)
+	}))
+	defer server.Close()
+	client, err := New(&core.SandboxOpts{AccessToken: "access-token", APIURL: server.URL,
+		Domain: "modern.example", Headers: map[string]string{"X-Custom": "custom"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	status, err := client.Job.Get(context.Background(), "job")
+	if err != nil || status.Status != core.JobCompleted {
+		t.Fatalf("%+v %v", status, err)
 	}
 }
 

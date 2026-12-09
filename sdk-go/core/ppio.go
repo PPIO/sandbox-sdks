@@ -15,6 +15,7 @@ type PPIO struct {
 	Volume   *VolumeNamespace
 	Secret   *SecretNamespace
 	Template *TemplateNamespace
+	Job      *JobClient
 }
 
 type SandboxNamespace struct{ client *Client }
@@ -27,7 +28,7 @@ func NewPPIO(opts *SandboxOpts) (*PPIO, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &PPIO{Client: c, Sandbox: &SandboxNamespace{client: c}, Volume: &VolumeNamespace{client: c}, Secret: &SecretNamespace{client: c}, Template: &TemplateNamespace{client: c.Templates()}}, nil
+	return &PPIO{Client: c, Sandbox: &SandboxNamespace{client: c}, Volume: &VolumeNamespace{client: c}, Secret: &SecretNamespace{client: c}, Template: &TemplateNamespace{client: c.Templates()}, Job: c.Jobs()}, nil
 }
 
 func (t *TemplateNamespace) List(ctx context.Context, o *TemplateListOptions) (*TemplateListResult, error) {

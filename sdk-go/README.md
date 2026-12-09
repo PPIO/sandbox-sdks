@@ -430,6 +430,60 @@ serializes the locally configured builder without making registry requests.
 `BuildStatusWithOptions(ctx, templateID, buildID, &core.BuildStatusOptions{LogsOffset: 100})`
 reads logs after an offset; the existing `BuildStatus` call remains available.
 
+## Migration jobs
+
+`client.Job` migrates sandboxes and distributes templates between modern PPIO
+clusters. The client's `Domain` or `APIURL` selects the target cluster;
+`SourceRegion` identifies the source. It shares the facade's credentials, headers
+and request timeout. Lower-level entry points are `core.NewJob(opts)` and
+`client.Client.Jobs()`.
+
+Configure a modern destination domain explicitly, as shown below. The default
+legacy domain does not support migration, and the destination cluster must
+enable the migration API.
+
+```go
+client, err := ppio.New(&core.SandboxOpts{Domain: "cn-beijing-1.sandbox.ppio.com"})
+if err != nil {
+    return err
+}
+jobID, err := client.Job.MigrateSandboxes(ctx, []string{"sandbox-a", "sandbox-b"},
+    core.JobCreateOptions{SourceRegion: "source-region-id"})
+if err != nil {
+    return err
+}
+budget := 15 * time.Minute
+status, err := client.Job.Wait(ctx, jobID, core.JobWaitOptions{
+    Timeout: &budget,
+    PollInterval: 5 * time.Second,
+    OnProgress: func(s core.MigrationStatus) { fmt.Println(s.Status, s.Completed, s.Total) },
+})
+if err != nil {
+    return err
+}
+fmt.Println(status.Items)
+```
+
+`MigrateSandbox` accepts one ID. Sandbox aliases are optional; use `TemplateAlias`
+or `AliasForResource` to supply them. `DistributeTemplate` requires a nonblank
+alias, and `DistributeTemplates` requires `AliasForResource` for multiple distinct
+templates. Duplicate resource IDs are submitted once. Aliases are preserved
+verbatim; do not set both alias options.
+
+`Get`, `Cancel` and `List` expose status, per-item outcomes and cursor pagination.
+`JobListOptions` supports resource ID, job type/status, source/target region, limit
+and cursor. `Cancel` starts cooperative rollback: `reverting` remains nonterminal.
+`Wait` defaults to 30 minutes and a 10-second poll interval. Its budget covers
+requests, synchronous progress callbacks and sleeps; an explicit zero timeout
+performs no request. Context cancellation cancels active requests and polling.
+
+A `completed` job can contain failed items: inspect `Failed`, `Cancelled` and
+`Items`. Terminal `failed`/`cancelled` jobs return `JobFailedError` /
+`JobCancelledError` carrying the final status. Use `errors.As` to handle typed
+errors, including alias conflicts, resources already migrating, shared
+dependencies, cancellation past its allowed point, unsupported migration and
+rate limits. Unknown server statuses and conflict reasons are retained.
+
 ## Architecture
 
 The SDK talks to two planes, mirroring the JS and Python SDKs:
