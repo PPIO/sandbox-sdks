@@ -68,7 +68,7 @@ func TestCreateSandboxDebugBypassesControlPlane(t *testing.T) {
 	}
 }
 
-func TestCreateSandboxUsesDefaultTemplateAndTimeout(t *testing.T) {
+func TestCreateSandboxUsesDefaultTemplateAndLongRunning(t *testing.T) {
 	var payload map[string]interface{}
 	server := newIPv4Server(t, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
@@ -76,11 +76,11 @@ func TestCreateSandboxUsesDefaultTemplateAndTimeout(t *testing.T) {
 		}
 		writeJSON(t, w, map[string]interface{}{"sandboxID": "sb", "templateID": "base", "envdVersion": "0.5.7"})
 	}))
-	_, err := CreateSandbox(context.Background(), &SandboxOpts{APIKey: "k", APIURL: server.URL})
+	_, err := CreateSandbox(context.Background(), &SandboxOpts{APIKey: "k", APIURL: server.URL, Domain: "us-phx-1.sandbox.ppio.cn"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if payload["templateID"] != "base" || payload["timeout"] != float64(300) {
+	if payload["templateID"] != "base" || payload["timeout"] != nil || payload["longRunning"] != true {
 		t.Fatalf("payload = %#v", payload)
 	}
 }
